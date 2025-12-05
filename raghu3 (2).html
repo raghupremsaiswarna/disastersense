@@ -1,0 +1,1664 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DisasterSense 3.0 – Analytics-Driven Incident Map</title>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <!-- Chart.js for analytics donut chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      background: #020617;
+      color: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header / Navbar */
+    header {
+      background: radial-gradient(circle at top left, #0f172a, #020617 60%);
+      padding: 12px 24px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      background-color: rgba(15, 23, 42, 0.96);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      background: conic-gradient(from 180deg, #22c55e, #0ea5e9, #6366f1, #f97316, #ef4444, #22c55e);
+      padding: 2px;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+    }
+
+    .logo-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      background: radial-gradient(circle at 30% 30%, #facc15, #ef4444 55%, #020617 90%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.9);
+      color: #e0f2fe;
+      background: rgba(8, 47, 73, 0.8);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .nav-pill {
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: default;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    .nav-pill span.dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .nav-pill.flood span.dot { background: #3b82f6; }
+    .nav-pill.fire span.dot { background: #ef4444; }
+    .nav-pill.accident span.dot { background: #f97316; }
+    .nav-pill.roadblock span.dot { background: #8b5cf6; }
+    .nav-pill.gas span.dot { background: #22c55e; }
+
+    .nav-btn {
+      background: #22c55e;
+      border-radius: 999px;
+      padding: 8px 16px;
+      border: none;
+      outline: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.3),
+                  0 8px 20px rgba(16, 185, 129, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    }
+
+    .nav-btn.github {
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.7);
+      box-shadow: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .nav-btn.github:hover {
+      background: rgba(15, 23, 42, 0.9);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.7);
+    }
+
+    .nav-btn:hover:not(.github) {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 32px rgba(16, 185, 129, 0.5);
+      background: #16a34a;
+    }
+
+    .nav-btn:active {
+      transform: translateY(0);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
+    }
+
+    /* Layout */
+    main {
+      flex: 1;
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .left-panel {
+      flex: 2;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .right-panel {
+      flex: 1;
+      min-width: 280px;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: radial-gradient(circle at top left, #1e293b, #020617);
+      border-radius: 16px;
+      padding: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.7);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .card-subtitle {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    /* Stats pills */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 6px;
+      margin-bottom: 4px;
+    }
+
+    .stat-pill {
+      border-radius: 12px;
+      padding: 6px 8px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .stat-pill.highlight {
+      border-color: rgba(249, 115, 22, 0.9);
+      box-shadow: 0 0 16px rgba(249, 115, 22, 0.35);
+    }
+
+    .stat-pill.ok {
+      border-color: rgba(52, 211, 153, 0.9);
+    }
+
+    /* Risk meter */
+    .risk-wrapper {
+      margin-top: 6px;
+    }
+
+    .risk-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 4px;
+    }
+
+    .risk-bar-outer {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      overflow: hidden;
+    }
+
+    .risk-bar-inner {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .risk-low { background: linear-gradient(90deg, #22c55e, #4ade80); }
+    .risk-medium { background: linear-gradient(90deg, #facc15, #f97316); }
+    .risk-high { background: linear-gradient(90deg, #f97316, #ef4444); }
+
+    /* Map */
+    #map {
+      width: 100%;
+      height: 420px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      overflow: hidden;
+    }
+
+    /* Form */
+    form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .form-full {
+      grid-column: 1 / 3;
+    }
+
+    label {
+      font-size: 12px;
+      color: #e5e7eb;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    select,
+    input,
+    textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f9fafb;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+      resize: vertical;
+      min-height: 0;
+    }
+
+    select:focus,
+    input:focus,
+    textarea:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5);
+    }
+
+    textarea {
+      min-height: 54px;
+      max-height: 120px;
+    }
+
+    .btn-primary {
+      border-radius: 999px;
+      padding: 9px 16px;
+      border: none;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: white;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      justify-self: flex-start;
+      box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.4),
+                  0 10px 30px rgba(37, 99, 235, 0.6);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 40px rgba(37, 99, 235, 0.8);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.7);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+
+    /* Incident list */
+    .incident-list {
+      max-height: 430px;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-top: 6px;
+    }
+
+    .incident-item {
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .incident-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .incident-type-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .incident-type-flood {
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.8);
+      color: #bfdbfe;
+    }
+
+    .incident-type-fire {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(248, 113, 113, 0.9);
+      color: #fecaca;
+    }
+
+    .incident-type-accident {
+      background: rgba(249, 115, 22, 0.2);
+      border: 1px solid rgba(251, 146, 60, 0.9);
+      color: #fed7aa;
+    }
+
+    .incident-type-roadblock {
+      background: rgba(139, 92, 246, 0.2);
+      border: 1px solid rgba(167, 139, 250, 0.9);
+      color: #ddd6fe;
+    }
+
+    .incident-type-gas {
+      background: rgba(34, 197, 94, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.9);
+      color: #bbf7d0;
+    }
+
+    .severity-badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .severity-low {
+      border-color: rgba(52, 211, 153, 0.8);
+      background: rgba(22, 163, 74, 0.15);
+      color: #bbf7d0;
+    }
+
+    .severity-medium {
+      border-color: rgba(59, 130, 246, 0.8);
+      background: rgba(37, 99, 235, 0.18);
+      color: #bfdbfe;
+    }
+
+    .severity-high {
+      border-color: rgba(249, 115, 22, 0.9);
+      background: rgba(251, 146, 60, 0.18);
+      color: #fed7aa;
+    }
+
+    .severity-critical {
+      border-color: rgba(248, 113, 113, 0.95);
+      background: rgba(248, 113, 113, 0.22);
+      color: #fee2e2;
+      box-shadow: 0 0 10px rgba(248, 113, 113, 0.5);
+    }
+
+    .incident-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .incident-meta {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    .incident-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: transparent;
+      color: #e5e7eb;
+      cursor: pointer;
+    }
+
+    .btn-ghost.small {
+      font-size: 10px;
+      padding: 3px 8px;
+    }
+
+    .badge-new {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.18);
+      border: 1px solid rgba(34, 197, 94, 0.75);
+      color: #bbf7d0;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .badge-verified {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(96, 165, 250, 0.9);
+      color: #bfdbfe;
+    }
+
+    .badge-authority {
+      background: rgba(190, 18, 60, 0.22);
+      border-color: rgba(248, 113, 113, 0.95);
+      color: #fee2e2;
+    }
+
+    /* Small status strip */
+    .status-strip {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25);
+      margin-right: 5px;
+    }
+
+    /* Filters & dataset controls */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 11px;
+      align-items: center;
+    }
+
+    .filter-row select {
+      font-size: 11px;
+      padding: 5px 8px;
+      border-radius: 999px;
+    }
+
+    .dataset-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .dataset-actions .btn-ghost {
+      border-style: dashed;
+      opacity: 0.95;
+    }
+
+    /* Chart container */
+    .chart-container {
+      margin-top: 8px;
+      padding: 6px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.92);
+    }
+
+    .chart-title {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chart-subtitle {
+      font-size: 10px;
+      color: #6b7280;
+    }
+
+    #typeChart {
+      width: 100%;
+      height: 160px;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        flex-direction: column;
+      }
+      .right-panel {
+        max-width: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      nav {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      main {
+        padding: 8px;
+      }
+      #map {
+        height: 320px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo-badge">
+        <div class="logo-inner">D</div>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title">
+          DisasterSense 3.0
+          <span class="brand-badge">Analytics-Driven</span>
+        </div>
+        <div class="brand-subtitle">
+          Live multi-hazard map with risk index, analytics & datasets
+        </div>
+      </div>
+    </div>
+    <nav>
+      <div class="nav-pill flood">
+        <span class="dot"></span> Flood
+      </div>
+      <div class="nav-pill fire">
+        <span class="dot"></span> Fire
+      </div>
+      <div class="nav-pill accident">
+        <span class="dot"></span> Accident
+      </div>
+      <div class="nav-pill roadblock">
+        <span class="dot"></span> Roadblock
+      </div>
+      <div class="nav-pill gas">
+        <span class="dot"></span> Gas Leak
+      </div>
+      <button class="nav-btn" id="scrollToFormBtn">
+        + Report Incident
+      </button>
+      <!-- TODO: replace with your real GitHub repo URL -->
+      <a
+        href="https://github.com/your-username/disastersense"
+        target="_blank"
+        rel="noopener"
+        class="nav-btn github"
+      >
+        ⭐ GitHub Repo
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- LEFT: MAP + FORM -->
+    <section class="left-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Live Disaster Map</div>
+            <div class="card-subtitle">
+              Multi-layer incident view with severity-aware markers
+            </div>
+          </div>
+          <div class="status-strip">
+            <span><span class="status-dot"></span> Map online</span>
+          </div>
+        </div>
+        <div id="map"></div>
+        <div class="hint">
+          💡 Tip: Marker size shows <b>severity</b>. Use the top-right control
+          to toggle incident types. Click any marker to view details
+          and open the <b>best route</b> in Google Maps.
+        </div>
+      </div>
+
+      <div class="card" id="reportCard">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Report New Incident</div>
+            <div class="card-subtitle">
+              Add a verified incident – it appears on the map instantly & is stored locally.
+            </div>
+          </div>
+          <span class="badge-new">Live</span>
+        </div>
+
+        <form id="incidentForm">
+          <div>
+            <label for="incidentType">Incident type</label>
+            <select id="incidentType" required>
+              <option value="">Select type</option>
+              <option value="flood">Flood</option>
+              <option value="fire">Fire</option>
+              <option value="accident">Accident</option>
+              <option value="roadblock">Roadblock</option>
+              <option value="gas">Gas Leak</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="severity">Severity level</label>
+            <select id="severity" required>
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="incidentTitle">Short title</label>
+            <input
+              type="text"
+              id="incidentTitle"
+              placeholder="Eg. Heavy flooding near main bridge"
+              required
+            />
+          </div>
+
+          <div>
+            <label for="verification">Verification status</label>
+            <select id="verification">
+              <option value="unverified" selected>Unverified</option>
+              <option value="community">Verified by community</option>
+              <option value="authority">Verified by authority</option>
+            </select>
+          </div>
+
+          <div class="form-full">
+            <label for="incidentDescription">Description</label>
+            <textarea
+              id="incidentDescription"
+              placeholder="What exactly happened? Any casualties, road closures, gas leakage, fire spread, etc."
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="lat">Latitude</label>
+            <input
+              type="number"
+              id="lat"
+              step="0.000001"
+              placeholder="Eg. 17.3850"
+              required
+            />
+          </div>
+
+          <div>
+            <label for="lng">Longitude</label>
+            <input
+              type="number"
+              id="lng"
+              step="0.000001"
+              placeholder="Eg. 78.4867"
+              required
+            />
+          </div>
+
+          <div class="form-full">
+            <button type="submit" class="btn-primary">
+              🚨 Submit & Show on Map
+            </button>
+            <div class="hint">
+              Don’t know coordinates? Open Google Maps, long-press the
+              location & copy paste the Lat / Lng shown.
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- RIGHT: INCIDENT FEED + DATASET + ANALYTICS -->
+    <section class="right-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Incident Feed & Dataset</div>
+            <div class="card-subtitle">
+              Ranked by time & severity. Export and analyse for decision-making.
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-pill">
+            <div class="stat-label">Total incidents</div>
+            <div class="stat-value" id="statTotal">0</div>
+          </div>
+          <div class="stat-pill highlight">
+            <div class="stat-label">High / critical</div>
+            <div class="stat-value" id="statHigh">0</div>
+          </div>
+          <div class="stat-pill ok">
+            <div class="stat-label">Last 24 hours</div>
+            <div class="stat-value" id="stat24h">0</div>
+          </div>
+        </div>
+
+        <div class="risk-wrapper">
+          <div class="risk-label-row">
+            <span>⚠ Global Risk Index</span>
+            <span id="riskText">0 / 100 (Low)</span>
+          </div>
+          <div class="risk-bar-outer">
+            <div id="riskBar" class="risk-bar-inner risk-low"></div>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <select id="filterType">
+            <option value="all">All types</option>
+            <option value="flood">Flood</option>
+            <option value="fire">Fire</option>
+            <option value="accident">Accident</option>
+            <option value="roadblock">Roadblock</option>
+            <option value="gas">Gas Leak</option>
+          </select>
+
+          <select id="filterSeverity">
+            <option value="all">All severities</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+
+        <div class="dataset-actions">
+          <button class="btn-ghost small" id="downloadCsvBtn">⬇ Export CSV</button>
+          <button class="btn-ghost small" id="downloadJsonBtn">⬇ Export JSON</button>
+          <button class="btn-ghost small" id="simulateBtn">🧪 Run simulation</button>
+          <button class="btn-ghost small" id="clearDataBtn">🧹 Clear local data</button>
+        </div>
+
+        <div class="chart-container">
+          <div class="chart-title">
+            <span>Incidents by Type</span>
+            <span class="chart-subtitle">Auto-updates with new reports</span>
+          </div>
+          <canvas id="typeChart"></canvas>
+        </div>
+
+        <div class="incident-list" id="incidentList">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    /********************************
+     * BASIC MAP INITIALIZATION
+     ********************************/
+    const map = L.map("map").setView([20.5937, 78.9629], 5);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    /********************************
+     * COLORS PER INCIDENT TYPE
+     ********************************/
+    const incidentColors = {
+      flood: "#3b82f6",
+      fire: "#ef4444",
+      accident: "#f97316",
+      roadblock: "#8b5cf6",
+      gas: "#22c55e",
+    };
+
+    function severityToRadius(severity) {
+      switch (severity) {
+        case "low": return 6;
+        case "medium": return 8;
+        case "high": return 10;
+        case "critical": return 12;
+        default: return 8;
+      }
+    }
+
+    function makeCircleMarker(lat, lng, type, severity) {
+      const color = incidentColors[type] || "#e5e7eb";
+      const radius = severityToRadius(severity);
+      return L.circleMarker([lat, lng], {
+        radius: radius,
+        color: severity === "critical" ? "#f97316" : "#020617",
+        weight: severity === "critical" ? 2 : 1.5,
+        fillColor: color,
+        fillOpacity: 0.9,
+      });
+    }
+
+    /********************************
+     * LAYER GROUPS (MULTI-LAYER CONTROL)
+     ********************************/
+    const layerGroups = {
+      flood: L.layerGroup().addTo(map),
+      fire: L.layerGroup().addTo(map),
+      accident: L.layerGroup().addTo(map),
+      roadblock: L.layerGroup().addTo(map),
+      gas: L.layerGroup().addTo(map),
+    };
+
+    const overlays = {
+      Floods: layerGroups.flood,
+      Fires: layerGroups.fire,
+      Accidents: layerGroups.accident,
+      Roadblocks: layerGroups.roadblock,
+      "Gas Leaks": layerGroups.gas,
+    };
+
+    L.control.layers(null, overlays, { position: "topright" }).addTo(map);
+
+    /********************************
+     * INCIDENT DATA + LOCAL STORAGE
+     ********************************/
+    const STORAGE_KEY = "disasterSenseIncidentsV2";
+
+    let incidents = [];
+    let incidentIdCounter = 1;
+
+    // Demo incidents for first-time view
+    const demoIncidents = [
+      {
+        type: "flood",
+        severity: "high",
+        verification: "community",
+        title: "River overflow near highway bridge",
+        description: "Water level rising; traffic slowed. Avoid underpass and use ring road.",
+        lat: 17.4123,
+        lng: 78.4576,
+      },
+      {
+        type: "fire",
+        severity: "critical",
+        verification: "authority",
+        title: "Warehouse fire in industrial area",
+        description: "Large smoke plume visible. Fire brigade on the way, nearby roads partially closed.",
+        lat: 19.076,
+        lng: 72.8777,
+      },
+      {
+        type: "accident",
+        severity: "medium",
+        verification: "unverified",
+        title: "Multi-vehicle accident at city junction",
+        description: "Two lanes blocked; heavy congestion. Use service road as temporary bypass.",
+        lat: 12.9716,
+        lng: 77.5946,
+      },
+      {
+        type: "roadblock",
+        severity: "high",
+        verification: "authority",
+        title: "Landslide blocking hill road",
+        description: "Mud and rocks on road. Use alternate route via valley side until clearance.",
+        lat: 34.1526,
+        lng: 77.5771,
+      },
+      {
+        type: "gas",
+        severity: "medium",
+        verification: "community",
+        title: "Suspected gas leak near apartment complex",
+        description: "Strong smell reported; area cordoned off. Residents advised to stay uphill and ventilate rooms.",
+        lat: 28.6139,
+        lng: 77.209,
+      },
+    ];
+
+    function saveIncidentsToStorage() {
+      try {
+        const payload = {
+          incidentIdCounter,
+          incidents: incidents.map((i) => ({
+            ...i,
+            createdAt: i.createdAt.toISOString(),
+          })),
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.error("Failed to save incidents to localStorage", err);
+      }
+    }
+
+    function clearIncidentsFromStorage() {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (err) {
+        console.error("Failed to clear storage", err);
+      }
+    }
+
+    /********************************
+     * INCIDENT RENDERING
+     ********************************/
+    function addIncident(data, options = {}) {
+      const {
+        isNew = true,
+        doNotZoom = false,
+        skipSave = false,
+      } = options;
+
+      const id = data.id != null ? data.id : incidentIdCounter++;
+      const createdAt = data.createdAt ? new Date(data.createdAt) : new Date();
+
+      const incident = {
+        id,
+        type: data.type,
+        severity: data.severity || "medium",
+        verification: data.verification || "unverified",
+        title: data.title,
+        description: data.description || "",
+        lat: data.lat,
+        lng: data.lng,
+        createdAt,
+        isNew,
+      };
+      incidents.unshift(incident); // newest at top
+
+      const marker = makeCircleMarker(
+        incident.lat,
+        incident.lng,
+        incident.type,
+        incident.severity
+      );
+      marker.addTo(layerGroups[incident.type]);
+
+      const popupHtml = `
+        <strong>${escapeHtml(incident.title)}</strong><br/>
+        <small>Type: ${formatIncidentType(incident.type)}</small><br/>
+        <small>Severity: ${formatSeverity(incident.severity)}</small><br/>
+        <small>Verification: ${formatVerification(incident.verification)}</small><br/>
+        <small>Lat: ${incident.lat.toFixed(4)}, Lng: ${incident.lng.toFixed(4)}</small><br/>
+        ${
+          incident.description
+            ? `<div style="margin-top:4px;font-size:11px;">${escapeHtml(
+                incident.description
+              )}</div>`
+            : ""
+        }
+        <div style="margin-top:6px;">
+          <a href="${buildGoogleMapsUrl(incident.lat, incident.lng)}" target="_blank" rel="noopener"
+             style="font-size:11px;color:#3b82f6;text-decoration:underline;">
+            🔍 View best route in Google Maps
+          </a>
+        </div>
+      `;
+      marker.bindPopup(popupHtml);
+
+      if (!doNotZoom) {
+        map.setView([incident.lat, incident.lng], 14);
+        marker.openPopup();
+      }
+
+      renderIncidentList();
+      updateStats();
+      updateRiskIndex();
+      updateTypeChart();
+
+      if (!skipSave) {
+        saveIncidentsToStorage();
+      }
+    }
+
+    function formatIncidentType(type) {
+      switch (type) {
+        case "flood": return "Flood";
+        case "fire": return "Fire";
+        case "accident": return "Accident";
+        case "roadblock": return "Roadblock";
+        case "gas": return "Gas Leak";
+        default: return type;
+      }
+    }
+
+    function formatSeverity(severity) {
+      switch (severity) {
+        case "low": return "Low";
+        case "medium": return "Medium";
+        case "high": return "High";
+        case "critical": return "Critical";
+        default: return severity;
+      }
+    }
+
+    function formatVerification(verification) {
+      switch (verification) {
+        case "unverified": return "Unverified";
+        case "community": return "Verified by community";
+        case "authority": return "Verified by authority";
+        default: return verification;
+      }
+    }
+
+    function buildGoogleMapsUrl(lat, lng) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function renderIncidentList() {
+      const list = document.getElementById("incidentList");
+      list.innerHTML = "";
+
+      const typeFilterEl = document.getElementById("filterType");
+      const severityFilterEl = document.getElementById("filterSeverity");
+      const typeFilter = typeFilterEl ? typeFilterEl.value : "all";
+      const severityFilter = severityFilterEl ? severityFilterEl.value : "all";
+
+      const filtered = incidents.filter((incident) => {
+        if (typeFilter !== "all" && incident.type !== typeFilter) return false;
+        if (severityFilter !== "all" && incident.severity !== severityFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML =
+          '<div class="incident-item"><div class="incident-title">No incidents match this filter.</div><div class="incident-meta">Try changing the type or severity filters.</div></div>';
+        return;
+      }
+
+      filtered.forEach((incident) => {
+        const item = document.createElement("div");
+        item.className = "incident-item";
+
+        const typeBadgeClass =
+          "incident-type-badge incident-type-" + incident.type;
+        const severityClass = "severity-badge severity-" + incident.severity;
+
+        const timeLabel = formatTimeAgo(incident.createdAt);
+
+        const verificationBadge =
+          incident.verification === "unverified"
+            ? ""
+            : incident.verification === "authority"
+              ? '<span class="badge-verified badge-authority">Authority</span>'
+              : '<span class="badge-verified">Community</span>';
+
+        item.innerHTML = `
+          <div class="incident-header">
+            <div>
+              <div class="incident-title">${escapeHtml(incident.title)}</div>
+              <div class="incident-meta">
+                ${formatIncidentType(incident.type)} ·
+                ${formatSeverity(incident.severity)} ·
+                Lat ${incident.lat.toFixed(3)}, Lng ${incident.lng.toFixed(3)} ·
+                ${timeLabel}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+              <span class="${typeBadgeClass}">
+                ${formatIncidentType(incident.type)}
+              </span>
+              <span class="${severityClass}">
+                ${formatSeverity(incident.severity)}
+              </span>
+            </div>
+          </div>
+          ${
+            incident.description
+              ? `<div class="incident-meta" style="margin-top:4px;">${escapeHtml(
+                  incident.description
+                )}</div>`
+              : ""
+          }
+          <div class="incident-actions">
+            ${verificationBadge}
+            ${
+              incident.isNew
+                ? '<span class="badge-new">New</span>'
+                : ""
+            }
+            <button class="btn-ghost" data-action="zoom" data-id="${incident.id}">🔎 Focus</button>
+            <button class="btn-ghost" data-action="route" data-id="${incident.id}">🧭 Best route</button>
+          </div>
+        `;
+
+        list.appendChild(item);
+      });
+    }
+
+    function formatTimeAgo(date) {
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMin = Math.floor(diffMs / (1000 * 60));
+      if (diffMin < 1) return "just now";
+      if (diffMin < 60) return diffMin + " min ago";
+      const diffH = Math.floor(diffMin / 60);
+      if (diffH < 24) return diffH + " hr ago";
+      const diffD = Math.floor(diffH / 24);
+      return diffD + " day" + (diffD > 1 ? "s" : "") + " ago";
+    }
+
+    function updateStats() {
+      const total = incidents.length;
+      const highCritical = incidents.filter(
+        (i) => i.severity === "high" || i.severity === "critical"
+      ).length;
+
+      const now = new Date();
+      const last24h = incidents.filter(
+        (i) => now - i.createdAt <= 24 * 60 * 60 * 1000
+      ).length;
+
+      document.getElementById("statTotal").textContent = total;
+      document.getElementById("statHigh").textContent = highCritical;
+      document.getElementById("stat24h").textContent = last24h;
+    }
+
+    /********************************
+     * RISK INDEX (0–100)
+     ********************************/
+    function updateRiskIndex() {
+      const weights = { low: 1, medium: 2, high: 3, critical: 5 };
+      let score = 0;
+      incidents.forEach((i) => {
+        score += weights[i.severity] || 0;
+      });
+      // simple normalization
+      const normalized = Math.max(
+        0,
+        Math.min(100, Math.round(score * 5))
+      );
+
+      const riskBar = document.getElementById("riskBar");
+      const riskText = document.getElementById("riskText");
+
+      riskBar.style.width = normalized + "%";
+
+      riskBar.classList.remove("risk-low", "risk-medium", "risk-high");
+      let label = "Low";
+      if (normalized >= 70) {
+        riskBar.classList.add("risk-high");
+        label = "Severe";
+      } else if (normalized >= 40) {
+        riskBar.classList.add("risk-medium");
+        label = "Elevated";
+      } else {
+        riskBar.classList.add("risk-low");
+        label = "Low";
+      }
+      riskText.textContent = normalized + " / 100 (" + label + ")";
+    }
+
+    /********************************
+     * ANALYTICS CHART (Chart.js)
+     ********************************/
+    let typeChart = null;
+
+    function ensureTypeChart() {
+      const ctx = document.getElementById("typeChart").getContext("2d");
+      if (typeChart) return typeChart;
+
+      typeChart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: ["Flood", "Fire", "Accident", "Roadblock", "Gas Leak"],
+          datasets: [
+            {
+              label: "Incidents",
+              data: [0, 0, 0, 0, 0],
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: {
+                font: { size: 10 },
+              },
+            },
+          },
+          cutout: "60%",
+        },
+      });
+      return typeChart;
+    }
+
+    function updateTypeChart() {
+      const chart = ensureTypeChart();
+      const counts = {
+        flood: 0,
+        fire: 0,
+        accident: 0,
+        roadblock: 0,
+        gas: 0,
+      };
+      incidents.forEach((i) => {
+        if (counts[i.type] !== undefined) counts[i.type]++;
+      });
+      chart.data.datasets[0].data = [
+        counts.flood,
+        counts.fire,
+        counts.accident,
+        counts.roadblock,
+        counts.gas,
+      ];
+      chart.update();
+    }
+
+    /********************************
+     * DATASET EXPORT HELPERS
+     ********************************/
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function incidentsToCsv() {
+      if (!incidents.length) return "";
+      const header = [
+        "id",
+        "type",
+        "severity",
+        "verification",
+        "title",
+        "description",
+        "lat",
+        "lng",
+        "createdAt",
+      ];
+      const rows = incidents.map((i) => [
+        i.id,
+        i.type,
+        i.severity,
+        i.verification,
+        `"${(i.title || "").replace(/"/g, '""')}"`,
+        `"${(i.description || "").replace(/"/g, '""')}"`,
+        i.lat,
+        i.lng,
+        i.createdAt.toISOString(),
+      ]);
+      const lines = [header.join(","), ...rows.map((r) => r.join(","))];
+      return lines.join("\n");
+    }
+
+    function incidentsToJson() {
+      const plain = incidents.map((i) => ({
+        id: i.id,
+        type: i.type,
+        severity: i.severity,
+        verification: i.verification,
+        title: i.title,
+        description: i.description,
+        lat: i.lat,
+        lng: i.lng,
+        createdAt: i.createdAt.toISOString(),
+      }));
+      return JSON.stringify(plain, null, 2);
+    }
+
+    /********************************
+     * FORM HANDLING
+     ********************************/
+    const form = document.getElementById("incidentForm");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+
+      const type = document.getElementById("incidentType").value;
+      const severity = document.getElementById("severity").value;
+      const verification = document.getElementById("verification").value;
+      const title = document.getElementById("incidentTitle").value.trim();
+      const description = document
+        .getElementById("incidentDescription")
+        .value.trim();
+      const latStr = document.getElementById("lat").value;
+      const lngStr = document.getElementById("lng").value;
+
+      if (!type || !title || !latStr || !lngStr) {
+        alert("Please fill in incident type, title, latitude and longitude.");
+        return;
+      }
+
+      const lat = parseFloat(latStr);
+      const lng = parseFloat(lngStr);
+
+      if (isNaN(lat) || isNaN(lng)) {
+        alert("Please enter valid numeric latitude and longitude.");
+        return;
+      }
+
+      addIncident(
+        { type, severity, verification, title, description, lat, lng },
+        { isNew: true, doNotZoom: false, skipSave: false }
+      );
+
+      incidents = incidents.map((inc, index) =>
+        index === 0 ? { ...inc, isNew: true } : { ...inc, isNew: false }
+      );
+
+      renderIncidentList();
+      updateStats();
+      updateRiskIndex();
+      updateTypeChart();
+      form.reset();
+      document.getElementById("severity").value = "medium";
+      document.getElementById("verification").value = "unverified";
+    });
+
+    /********************************
+     * INCIDENT LIST BUTTON ACTIONS
+     ********************************/
+    document
+      .getElementById("incidentList")
+      .addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-action]");
+        if (!btn) return;
+
+        const action = btn.getAttribute("data-action");
+        const id = parseInt(btn.getAttribute("data-id"), 10);
+        const incident = incidents.find((i) => i.id === id);
+        if (!incident) return;
+
+        if (action === "zoom") {
+          map.setView([incident.lat, incident.lng], 14);
+        } else if (action === "route") {
+          window.open(
+            buildGoogleMapsUrl(incident.lat, incident.lng),
+            "_blank",
+            "noopener"
+          );
+        }
+      });
+
+    /********************************
+     * FILTERS
+     ********************************/
+    document.getElementById("filterType").addEventListener("change", () => {
+      renderIncidentList();
+    });
+    document.getElementById("filterSeverity").addEventListener("change", () => {
+      renderIncidentList();
+    });
+
+    /********************************
+     * DATASET BUTTONS
+     ********************************/
+    document
+      .getElementById("downloadCsvBtn")
+      .addEventListener("click", () => {
+        if (!incidents.length) {
+          alert("No incidents to export yet.");
+          return;
+        }
+        const csv = incidentsToCsv();
+        downloadFile("disastersense-incidents.csv", csv, "text/csv");
+      });
+
+    document
+      .getElementById("downloadJsonBtn")
+      .addEventListener("click", () => {
+        if (!incidents.length) {
+          alert("No incidents to export yet.");
+          return;
+        }
+        const json = incidentsToJson();
+        downloadFile(
+          "disastersense-incidents.json",
+          json,
+          "application/json"
+        );
+      });
+
+    document.getElementById("clearDataBtn").addEventListener("click", () => {
+      if (
+        !confirm(
+          "This will clear all locally stored incidents. Demo data will be reloaded. Continue?"
+        )
+      ) {
+        return;
+      }
+      incidents = [];
+      incidentIdCounter = 1;
+      clearIncidentsFromStorage();
+      Object.values(layerGroups).forEach((lg) => lg.clearLayers());
+      demoIncidents.forEach((inc) =>
+        addIncident(inc, { isNew: false, doNotZoom: true, skipSave: true })
+      );
+      updateStats();
+      updateRiskIndex();
+      updateTypeChart();
+    });
+
+    /********************************
+     * SIMULATION MODE
+     ********************************/
+    document.getElementById("simulateBtn").addEventListener("click", () => {
+      if (
+        !confirm(
+          "Simulation will add 10 random incidents across India to demonstrate analytics. Continue?"
+        )
+      ) {
+        return;
+      }
+
+      const types = ["flood", "fire", "accident", "roadblock", "gas"];
+      const severities = ["low", "medium", "high", "critical"];
+      const verifications = ["unverified", "community", "authority"];
+
+      for (let i = 0; i < 10; i++) {
+        const type = types[Math.floor(Math.random() * types.length)];
+        const severity =
+          severities[Math.floor(Math.random() * severities.length)];
+        const verification =
+          verifications[Math.floor(Math.random() * verifications.length)];
+
+        // Rough bounding box around India
+        const lat = 8 + Math.random() * (35 - 8);
+        const lng = 68 + Math.random() * (97 - 68);
+
+        const title = `Simulated ${formatIncidentType(type)} #${i + 1}`;
+        const description = `Auto-generated incident (${formatSeverity(
+          severity
+        )}, ${formatVerification(verification)}) for demo and analytics.`;
+
+        addIncident(
+          { type, severity, verification, title, description, lat, lng },
+          { isNew: false, doNotZoom: true, skipSave: false }
+        );
+      }
+
+      renderIncidentList();
+      updateStats();
+      updateRiskIndex();
+      updateTypeChart();
+      alert("Simulation completed: 10 demo incidents added.");
+    });
+
+    /********************************
+     * SCROLL TO FORM BUTTON
+     ********************************/
+    document
+      .getElementById("scrollToFormBtn")
+      .addEventListener("click", () => {
+        document
+          .getElementById("reportCard")
+          .scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+    /********************************
+     * INITIAL LOAD FROM STORAGE
+     ********************************/
+    (function initFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          incidentIdCounter = parsed.incidentIdCounter || 1;
+          incidents = [];
+          Object.values(layerGroups).forEach((lg) => lg.clearLayers());
+
+          if (Array.isArray(parsed.incidents)) {
+            parsed.incidents.forEach((stored) => {
+              addIncident(
+                {
+                  id: stored.id,
+                  type: stored.type,
+                  severity: stored.severity,
+                  verification: stored.verification,
+                  title: stored.title,
+                  description: stored.description,
+                  lat: stored.lat,
+                  lng: stored.lng,
+                  createdAt: stored.createdAt,
+                },
+                { isNew: false, doNotZoom: true, skipSave: true }
+              );
+            });
+          }
+          updateStats();
+          updateRiskIndex();
+          updateTypeChart();
+          return;
+        }
+      } catch (err) {
+        console.error("Failed to load incidents from storage", err);
+      }
+
+      // Fallback: first-time load → seed demo data
+      demoIncidents.forEach((inc) =>
+        addIncident(inc, { isNew: false, doNotZoom: true, skipSave: true })
+      );
+      updateStats();
+      updateRiskIndex();
+      updateTypeChart();
+    })();
+  </script>
+</body>
+</html>
